@@ -1,0 +1,342 @@
+syntax = "proto3";
+
+package workflow.v1;
+
+option go_package = "github.com/workflow-service/pkg/proto/workflow/v1";
+
+// WorkflowService provides workflow management and execution
+service WorkflowService {
+  // Workflow Management
+  rpc CreateWorkflow(CreateWorkflowRequest) returns (CreateWorkflowResponse);
+  rpc GetWorkflow(GetWorkflowRequest) returns (GetWorkflowResponse);
+  rpc ListWorkflows(ListWorkflowsRequest) returns (ListWorkflowsResponse);
+  rpc UpdateWorkflow(UpdateWorkflowRequest) returns (UpdateWorkflowResponse);
+  rpc DeleteWorkflow(DeleteWorkflowRequest) returns (DeleteWorkflowResponse);
+  
+  // Place Management
+  rpc AddPlace(AddPlaceRequest) returns (AddPlaceResponse);
+  rpc UpdatePlace(UpdatePlaceRequest) returns (UpdatePlaceResponse);
+  rpc DeletePlace(DeletePlaceRequest) returns (DeletePlaceResponse);
+  
+  // Transition Management
+  rpc AddTransition(AddTransitionRequest) returns (AddTransitionResponse);
+  rpc UpdateTransition(UpdateTransitionRequest) returns (UpdateTransitionResponse);
+  rpc DeleteTransition(DeleteTransitionRequest) returns (DeleteTransitionResponse);
+  
+  // Guard Management
+  rpc AddGuard(AddGuardRequest) returns (AddGuardResponse);
+  rpc UpdateGuard(UpdateGuardRequest) returns (UpdateGuardResponse);
+  rpc DeleteGuard(DeleteGuardRequest) returns (DeleteGuardResponse);
+  
+  // Runtime Execution
+  rpc ApplyTransition(ApplyTransitionRequest) returns (ApplyTransitionResponse);
+  rpc CanTransition(CanTransitionRequest) returns (CanTransitionResponse);
+  rpc GetMarking(GetMarkingRequest) returns (GetMarkingResponse);
+  rpc GetEnabledTransitions(GetEnabledTransitionsRequest) returns (GetEnabledTransitionsResponse);
+}
+
+// ============================================================================
+// WORKFLOW MANAGEMENT
+// ============================================================================
+
+message CreateWorkflowRequest {
+  string code = 1;
+  string name = 2;
+  string description = 3;
+  string type = 4;  // "state_machine" or "workflow"
+  string initial_place = 5;
+  map<string, string> metadata = 6;
+}
+
+message CreateWorkflowResponse {
+  string workflow_id = 1;
+  string version = 2;
+}
+
+message GetWorkflowRequest {
+  string workflow_code = 1;
+  string version = 2;  // Optional, uses active version if empty
+}
+
+message GetWorkflowResponse {
+  string workflow_id = 1;
+  string code = 2;
+  string name = 3;
+  string description = 4;
+  string type = 5;
+  string version = 6;
+  string initial_place = 7;
+  repeated Place places = 8;
+  repeated Transition transitions = 9;
+  map<string, string> metadata = 10;
+  bool is_active = 11;
+}
+
+message ListWorkflowsRequest {
+  int32 page = 1;
+  int32 page_size = 2;
+  bool active_only = 3;
+}
+
+message ListWorkflowsResponse {
+  repeated WorkflowSummary workflows = 1;
+  int32 total_count = 2;
+}
+
+message WorkflowSummary {
+  string workflow_id = 1;
+  string code = 2;
+  string name = 3;
+  string description = 4;
+  string type = 5;
+  string version = 6;
+  bool is_active = 7;
+  string created_at = 8;
+  repeated Place places = 9;
+  repeated Transition transitions = 10;
+}
+
+message UpdateWorkflowRequest {
+  string workflow_code = 1;
+  string name = 2;
+  string description = 3;
+  map<string, string> metadata = 4;
+}
+
+message UpdateWorkflowResponse {
+  bool success = 1;
+}
+
+message DeleteWorkflowRequest {
+  string workflow_code = 1;
+  string version = 2;
+}
+
+message DeleteWorkflowResponse {
+  bool success = 1;
+}
+
+// ============================================================================
+// PLACE MANAGEMENT
+// ============================================================================
+
+message AddPlaceRequest {
+  string workflow_code = 1;
+  string code = 2;
+  string name = 3;
+  string description = 4;
+  string type = 5;  // "initial", "intermediate", "final"
+  map<string, string> metadata = 6;
+}
+
+message AddPlaceResponse {
+  string place_id = 1;
+}
+
+message UpdatePlaceRequest {
+  string workflow_code = 1;
+  string place_code = 2;
+  string name = 3;
+  string description = 4;
+  map<string, string> metadata = 5;
+}
+
+message UpdatePlaceResponse {
+  bool success = 1;
+}
+
+message DeletePlaceRequest {
+  string workflow_code = 1;
+  string place_code = 2;
+}
+
+message DeletePlaceResponse {
+  bool success = 1;
+}
+
+message Place {
+  string code = 1;
+  string name = 2;
+  string description = 3;
+  string type = 4;
+  map<string, string> metadata = 5;
+}
+
+// ============================================================================
+// TRANSITION MANAGEMENT
+// ============================================================================
+
+message AddTransitionRequest {
+  string workflow_code = 1;
+  string code = 2;
+  string name = 3;
+  string description = 4;
+  repeated string from_places = 5;
+  string to_place = 6;
+  int32 priority = 7;
+  map<string, string> metadata = 8;
+}
+
+message AddTransitionResponse {
+  string transition_id = 1;
+}
+
+message UpdateTransitionRequest {
+  string workflow_code = 1;
+  string transition_code = 2;
+  string name = 3;
+  string description = 4;
+  repeated string from_places = 5;
+  string to_place = 6;
+  int32 priority = 7;
+  bool is_enabled = 8;
+  map<string, string> metadata = 9;
+}
+
+message UpdateTransitionResponse {
+  bool success = 1;
+}
+
+message DeleteTransitionRequest {
+  string workflow_code = 1;
+  string transition_code = 2;
+}
+
+message DeleteTransitionResponse {
+  bool success = 1;
+}
+
+message Transition {
+  string code = 1;
+  string name = 2;
+  string description = 3;
+  repeated string from_places = 4;
+  string to_place = 5;
+  repeated Guard guards = 6;
+  int32 priority = 7;
+  bool is_enabled = 8;
+}
+
+// ============================================================================
+// GUARD MANAGEMENT
+// ============================================================================
+
+message AddGuardRequest {
+  string workflow_code = 1;
+  string transition_code = 2;
+  string name = 3;
+  string type = 4;  // "expression", "role"
+  string expression = 5;
+  string error_message = 6;
+  int32 priority = 7;
+}
+
+message AddGuardResponse {
+  string guard_id = 1;
+}
+
+message UpdateGuardRequest {
+  string guard_id = 1;
+  string name = 2;
+  string expression = 3;
+  string error_message = 4;
+  int32 priority = 5;
+  bool is_enabled = 6;
+}
+
+message UpdateGuardResponse {
+  bool success = 1;
+}
+
+message DeleteGuardRequest {
+  string guard_id = 1;
+}
+
+message DeleteGuardResponse {
+  bool success = 1;
+}
+
+message Guard {
+  string guard_id = 1;
+  string name = 2;
+  string type = 3;
+  string expression = 4;
+  string error_message = 5;
+  int32 priority = 6;
+  bool is_enabled = 7;
+}
+
+// ============================================================================
+// RUNTIME EXECUTION
+// ============================================================================
+
+message ApplyTransitionRequest {
+  string workflow_code = 1;
+  string subject_type = 2;
+  string subject_id = 3;
+  string transition_code = 4;
+  map<string, string> context = 5;
+  string executed_by = 6;
+  map<string, string> user_context = 7;
+}
+
+message ApplyTransitionResponse {
+  bool success = 1;
+  repeated string new_places = 2;
+  string error_message = 3;
+  string execution_id = 4;
+}
+
+message CanTransitionRequest {
+  string workflow_code = 1;
+  string subject_type = 2;
+  string subject_id = 3;
+  string transition_code = 4;
+  map<string, string> context = 5;
+  map<string, string> user_context = 6;
+}
+
+message CanTransitionResponse {
+  bool can = 1;
+  string reason = 2;
+  repeated GuardResult guard_results = 3;
+}
+
+message GuardResult {
+  string guard_name = 1;
+  bool passed = 2;
+  string message = 3;
+}
+
+message GetMarkingRequest {
+  string workflow_code = 1;
+  string subject_type = 2;
+  string subject_id = 3;
+}
+
+message GetMarkingResponse {
+  repeated string current_places = 1;
+  map<string, string> context = 2;
+  string created_at = 3;
+  string updated_at = 4;
+}
+
+message GetEnabledTransitionsRequest {
+  string workflow_code = 1;
+  string subject_type = 2;
+  string subject_id = 3;
+  map<string, string> context = 4;
+  map<string, string> user_context = 5;
+}
+
+message GetEnabledTransitionsResponse {
+  repeated EnabledTransition transitions = 1;
+}
+
+message EnabledTransition {
+  string code = 1;
+  string name = 2;
+  string description = 3;
+  string to_place = 4;
+  repeated string warnings = 5;
+}

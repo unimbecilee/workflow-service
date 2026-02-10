@@ -1,0 +1,81 @@
+version: '3.8'
+
+services:
+  workflow-service:
+    build: .
+    ports:
+      - "50051:50051"
+    environment:
+      DATABASE_URL: postgres://workflow:password@postgres:5432/workflow?sslmode=disable
+      GRPC_PORT: 50051
+      LOG_LEVEL: info
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: unless-stopped
+    container_name: workflow-service
+    networks:
+      - workflow-network
+
+  postgres:
+    image: postgres:15-alpine
+    environment:
+      POSTGRES_DB: workflow
+      POSTGRES_USER: workflow
+      POSTGRES_PASSWORD: password
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    ports:
+      - "5433:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U workflow"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+    container_name: workflow-postgres
+    networks:
+      - workflow-network
+
+  workflow-ui:
+    build: ./web
+    container_name: workflow-ui
+    ports:
+      - "5173:80"
+    depends_on:
+      - workflow-service
+    networks:
+      - workflow-network
+
+  envoy:
+    build:
+      context: ./envoy
+      dockerfile: Dockerfile
+    container_name: workflow-envoy
+    ports:
+      - "8080:8080"
+      - "9901:9901"
+    depends_on:
+      - workflow-service
+    networks:
+      - workflow-network
+
+  nginx:
+    image: nginx:alpine
+    container_name: workflow-nginx
+    ports:
+      - "8081:80"
+    volumes:
+      - ./nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+      - ./web/dist:/usr/share/nginx/html:ro
+    depends_on:
+      - envoy
+      - workflow-ui
+    networks:
+      - workflow-network
+
+networks:
+  workflow-network:
+    driver: bridge
+
+volumes:
+  postgres_data:
